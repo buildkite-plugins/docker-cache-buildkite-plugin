@@ -40,6 +40,10 @@ configuration:
       items:
         type: string
       description: Build secrets
+    inline-cache:
+      type: boolean
+      description: Embed BuildKit inline cache metadata in the built image so it can be used as a cache source
+      default: true
     skip-pull-from-cache:
       type: boolean
       description: Skip pulling image from cache (for cache validation only)
