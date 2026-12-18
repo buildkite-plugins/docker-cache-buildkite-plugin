@@ -595,3 +595,145 @@ setup() {
 
   unstub aws
 }
+
+@test "Build embeds inline cache metadata by default" {
+  export BUILDKITE_PLUGIN_DOCKER_CACHE_PROVIDER='ecr'
+  export BUILDKITE_PLUGIN_DOCKER_CACHE_IMAGE='test-app'
+  export BUILDKITE_PLUGIN_DOCKER_CACHE_STRATEGY='build'
+  export BUILDKITE_PLUGIN_DOCKER_CACHE_ECR_REGION='us-east-1'
+  export BUILDKITE_PLUGIN_DOCKER_CACHE_ECR_ACCOUNT_ID='123456789012'
+
+  stub aws \
+    "ecr get-login-password --region us-east-1 : echo password"
+
+  function docker() {
+    case "$1" in
+      login)
+        cat > /dev/null
+        echo "Login Succeeded"
+        return 0
+        ;;
+      manifest)
+        return 1  # Simulate cache miss
+        ;;
+      build)
+        if [[ "$*" =~ "--build-arg=BUILDKIT_INLINE_CACHE=1" ]]; then
+          echo "Built with inline cache metadata"
+        else
+          echo "Built without inline cache metadata"
+        fi
+        return 0
+        ;;
+      tag)
+        return 0
+        ;;
+      *)
+        return 1
+        ;;
+    esac
+  }
+  export -f docker
+
+  run "$PWD"/hooks/pre-command
+
+  assert_success
+  assert_output --partial 'Built with inline cache metadata'
+
+  unstub aws
+}
+
+@test "Build omits inline cache metadata when inline-cache is false" {
+  export BUILDKITE_PLUGIN_DOCKER_CACHE_PROVIDER='ecr'
+  export BUILDKITE_PLUGIN_DOCKER_CACHE_IMAGE='test-app'
+  export BUILDKITE_PLUGIN_DOCKER_CACHE_STRATEGY='build'
+  export BUILDKITE_PLUGIN_DOCKER_CACHE_INLINE_CACHE='false'
+  export BUILDKITE_PLUGIN_DOCKER_CACHE_ECR_REGION='us-east-1'
+  export BUILDKITE_PLUGIN_DOCKER_CACHE_ECR_ACCOUNT_ID='123456789012'
+
+  stub aws \
+    "ecr get-login-password --region us-east-1 : echo password"
+
+  function docker() {
+    case "$1" in
+      login)
+        cat > /dev/null
+        echo "Login Succeeded"
+        return 0
+        ;;
+      manifest)
+        return 1  # Simulate cache miss
+        ;;
+      build)
+        if [[ "$*" =~ "--build-arg=BUILDKIT_INLINE_CACHE=1" ]]; then
+          echo "Built with inline cache metadata"
+        else
+          echo "Built without inline cache metadata"
+        fi
+        return 0
+        ;;
+      tag)
+        return 0
+        ;;
+      *)
+        return 1
+        ;;
+    esac
+  }
+  export -f docker
+
+  run "$PWD"/hooks/pre-command
+
+  assert_success
+  assert_output --partial 'Built without inline cache metadata'
+  refute_output --partial 'BUILDKIT_INLINE_CACHE'
+
+  unstub aws
+}
+
+@test "Build args can override the inline cache default" {
+  export BUILDKITE_PLUGIN_DOCKER_CACHE_PROVIDER='ecr'
+  export BUILDKITE_PLUGIN_DOCKER_CACHE_IMAGE='test-app'
+  export BUILDKITE_PLUGIN_DOCKER_CACHE_STRATEGY='build'
+  export BUILDKITE_PLUGIN_DOCKER_CACHE_BUILD_ARGS_0='BUILDKIT_INLINE_CACHE=0'
+  export BUILDKITE_PLUGIN_DOCKER_CACHE_ECR_REGION='us-east-1'
+  export BUILDKITE_PLUGIN_DOCKER_CACHE_ECR_ACCOUNT_ID='123456789012'
+
+  stub aws \
+    "ecr get-login-password --region us-east-1 : echo password"
+
+  function docker() {
+    case "$1" in
+      login)
+        cat > /dev/null
+        echo "Login Succeeded"
+        return 0
+        ;;
+      manifest)
+        return 1  # Simulate cache miss
+        ;;
+      build)
+        # Docker takes the last value of a repeated build arg
+        if [[ "$*" =~ --build-arg=BUILDKIT_INLINE_CACHE=1\ .*--build-arg=BUILDKIT_INLINE_CACHE=0 ]]; then
+          echo "User build arg comes last"
+        else
+          echo "User build arg does not come last"
+        fi
+        return 0
+        ;;
+      tag)
+        return 0
+        ;;
+      *)
+        return 1
+        ;;
+    esac
+  }
+  export -f docker
+
+  run "$PWD"/hooks/pre-command
+
+  assert_success
+  assert_output --partial 'User build arg comes last'
+
+  unstub aws
+}

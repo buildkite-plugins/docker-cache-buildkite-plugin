@@ -268,6 +268,10 @@ Additional cache sources for Docker build.
 
 Example: `["my-base-image:latest"]`
 
+#### `inline-cache` (boolean, default: `true`)
+
+Embed BuildKit [inline cache metadata](https://docs.docker.com/build/cache/backends/inline/) in the built image by passing `--build-arg BUILDKIT_INLINE_CACHE=1`. BuildKit's default `docker` driver only reuses layers from a `--cache-from` image that carries this metadata. The `hybrid` strategy passes the `fallback-tag` image to `--cache-from` on a cache miss, and the `build` strategy passes the image with the same cache key when one exists. Inline cache only covers layers in the final image, so stages of a multi-stage build that are not part of it (for example a builder stage) still rebuild. Set to `false` to build without it.
+
 #### `skip-pull-from-cache` (boolean, default: `false`)
 
 Skip pulling from cache (useful for testing).
