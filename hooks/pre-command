@@ -111,15 +111,16 @@ main() {
       docker_build_cmd+=("--target=${BUILDKITE_PLUGIN_DOCKER_CACHE_TARGET}")
     fi
 
+    # Embed inline cache metadata so --cache-from can reuse this image's layers.
+    # Goes before the user's build args so their BUILDKIT_INLINE_CACHE value wins.
+    if [[ "${BUILDKITE_PLUGIN_DOCKER_CACHE_INLINE_CACHE:-true}" == "true" ]]; then
+      docker_build_cmd+=("--build-arg=BUILDKIT_INLINE_CACHE=1")
+    fi
+
     # Add build args
     for arg in ${build_args[@]+"${build_args[@]}"}; do
       docker_build_cmd+=("$arg")
     done
-
-    # Embed inline cache metadata so --cache-from can reuse this image's layers
-    if [[ "${BUILDKITE_PLUGIN_DOCKER_CACHE_INLINE_CACHE:-true}" == "true" ]]; then
-      docker_build_cmd+=("--build-arg=BUILDKIT_INLINE_CACHE=1")
-    fi
 
     # Add secrets (enable BuildKit if needed)
     if [[ ${#secrets_args[@]} -gt 0 ]]; then
